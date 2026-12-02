@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tournament Generator v45.2</title>
+    
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+        window.firebaseModules = { initializeApp, getDatabase, ref, set, onValue };
+    </script>
+
+    <style>
+        :root { 
+            --bg-body: #0f172a;       
+            --bg-card: #1e293b;       
+            --bg-input: #334155;      
+            --bg-modal: #1e293b;
+            --text-main: #f1f5f9;     
+            --text-muted: #94a3b8;    
+            --accent: #2dd4bf;        
+            --accent-hover: #14b8a6;
+            --border: #334155;        
+            --padel: #2dd4bf;         
+            --squash: #f59e0b;        
+            --badminton: #a855f7;     
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+        }
+        body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: var(--bg-body); color: var(--text-main); margin: 0; padding: 20px; line-height: 1.5; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+        h1 { margin: 0; font-weight: 700; letter-spacing: -0.025em; font-size: 2rem; color: var(--accent); text-transform: uppercase; cursor: pointer; }
+        h2 { font-size: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 20px; margin-top: 0; }
+        .nav { display: flex; gap: 10px; margin-bottom: 30px; overflow-x: auto; padding-bottom: 5px; justify-content: flex-start; }
+        .nav-item { padding: 10px 20px; background: transparent; border-radius: 8px; cursor: pointer; font-weight: 600; color: var(--text-muted); transition: all 0.2s; border: 1px solid transparent; white-space: nowrap; }
+        .nav-item:hover { color: var(--text-main); background: rgba(255,255,255,0.05); }
+        .nav-item.active { background: var(--accent); color: #0f172a; box-shadow: 0 0 15px rgba(45, 212, 191, 0.4); }
+        .nav-home { margin-right: auto; border: 1px solid var(--border); color: var(--text-main); }
+        .card { background: var(--bg-card); padding: 25px; border-radius: 16px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); margin-bottom: 20px; border: 1px solid var(--border); }
+        .hidden { display: none !important; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
+        label { display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; letter-spacing: 0.05em; }
+        input, select { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 8px; box-sizing: border-box; background: var(--bg-input); color: white; font-size: 1rem; transition: border-color 0.2s; }
+        input:focus, select:focus { outline: none; border-color: var(--accent); }
+        button { padding: 12px 24px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s; font-size: 0.95rem; }
+        button:hover { transform: translateY(-1px); filter: brightness(1.1); }
+        button.sm { padding: 8px 16px; font-size: 0.85rem; background: var(--bg-input); color: var(--text-main); border: 1px solid var(--border); }
+        button.action { width: 100%; margin-top: 15px; background: var(--accent); color: #0f172a; }
+        button.gen { background: var(--accent); color: #0f172a; width: 100%; margin-top: 15px; font-weight: 800; text-transform: uppercase; }
+        button.danger { background: rgba(239,68,68,0.2); color: var(--danger); border: 1px solid var(--danger); font-size: 0.8rem; }
+        button.undo { background: var(--warning); color: #0f172a; border: none; font-size: 0.9rem; padding: 8px 16px; }
+        button.export { background: var(--bg-input); color: var(--success); border: 1px solid var(--success); font-size: 0.8rem; margin-right: 10px; }
+        button.import { background: var(--bg-input); color: var(--accent); border: 1px solid var(--accent); font-size: 0.8rem; margin-right: 10px; }
+        button.cloud-btn { background: var(--bg-input); color: var(--text-muted); border: 1px solid var(--border); font-size: 0.85rem; padding: 8px 16px; display: flex; align-items: center; gap: 8px; }
+        button.cloud-btn.connected { color: var(--success); border-color: var(--success); background: rgba(16,185,129,0.1); }
+        button.icon-btn { padding: 6px 10px; border-radius: 6px; margin-left: 8px; background: transparent; border: 1px solid var(--border); color: var(--text-muted); }
+        button.icon-btn:hover { background: var(--bg-input); color: var(--text-main); }
+        button.icon-btn.trash:hover { border-color: var(--danger); color: var(--danger); background: rgba(239,68,68,0.1); }
+        .timer-box { background: var(--bg-body); border: 2px solid var(--border); padding: 10px 20px; border-radius: 8px; display: flex; align-items: center; gap: 15px; }
+        .timer-display { font-family: monospace; font-size: 1.5rem; font-weight: bold; color: var(--accent); min-width: 80px; text-align: center; }
+        .timer-controls { display: flex; gap: 5px; }
+        .timer-over { color: var(--danger) !important; animation: pulse 1s infinite; }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+        .dashboard-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 15px; }
+        .sport-section { border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 30px; background: rgba(30,41,59,0.5); position: relative; overflow: hidden; }
+        .sport-section::before { content:''; position: absolute; top:0; left:0; width: 100%; height: 4px; background: var(--accent); }
+        .ss-padel::before { background: var(--padel); }
+        .ss-squash::before { background: var(--squash); }
+        .ss-badminton::before { background: var(--badminton); }
+        .courts-container { display: flex; gap: 20px; overflow-x: auto; padding-bottom: 10px; }
+        .court-box { min-width: 280px; flex: 1; background: var(--bg-body); border: 1px solid var(--border); border-radius: 12px; padding: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+        .court-box.active { border-color: var(--accent); box-shadow: 0 0 15px rgba(45,212,191,0.1); }
+        .court-header { background: rgba(255,255,255,0.03); padding: 10px; text-align: center; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); border-bottom: 1px solid var(--border); }
+        .court-content { padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100px; }
+        .match-display { width: 100%; display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 1.1rem; }
+        .md-left { text-align: right; flex: 1; }
+        .md-vs { color: var(--text-muted); font-size: 0.8rem; font-weight: 400; padding: 0 10px; }
+        .md-right { text-align: left; flex: 1; }
+        .live-score-area { display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(0,0,0,0.2); padding: 10px; border-top: 1px solid var(--border); }
+        .live-score-area input { width: 50px; text-align: center; padding: 8px 0; font-weight: 700; font-size: 1.2rem; margin: 0; background: var(--bg-body); border: 1px solid var(--border); }
+        .record-btn-small { background: var(--accent); color: #0f172a; padding: 8px 12px; font-size: 0.9rem; margin-left: 5px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .force-btn { background: var(--bg-input); border: 1px solid var(--border); color: var(--text-muted); font-size: 0.75rem; padding: 4px 8px; border-radius: 4px; margin-top: 10px; cursor: pointer; }
+        .force-btn:hover { background: var(--bg-card); color: var(--text-main); }
+        .player-item { background: var(--bg-input); border: 1px solid var(--border); padding: 10px 15px; border-radius: 8px; display: grid; grid-template-columns: 40px 1fr 40px auto; align-items: center; gap: 10px; cursor: pointer; }
+        .player-item:hover { border-color: var(--accent); }
+        .player-avatar { font-size: 1.2rem; }
+        .player-skill { font-size: 0.8rem; color: var(--text-muted); background: var(--bg-body); padding: 2px 6px; border-radius: 4px; }
+        .form-guide { display: flex; gap: 2px; }
+        .form-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
+        .form-dot.w { background: var(--success); }
+        .form-dot.l { background: var(--danger); }
+        .queue-item { background: var(--bg-body); border: 1px solid var(--border); padding: 10px 15px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .match-card { background: var(--bg-input); border: 1px solid var(--border); padding: 15px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .match-players { font-size: 1.1rem; font-weight: 600; display: flex; justify-content: space-between; align-items: center; flex: 1; margin-right: 20px; }
+        table { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 10px; }
+        th { text-align: left; padding: 15px; background: var(--bg-body); color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; cursor: pointer; border-bottom: 2px solid var(--border); }
+        td { padding: 15px; border-bottom: 1px solid var(--border); font-weight: 500; }
+        .col-highlight { background: rgba(45,212,191,0.05); color: var(--accent); font-weight: 700; text-align: center; }
+        .landing-container { display: flex; gap: 20px; justify-content: center; margin-top: 50px; flex-wrap: wrap; }
+        .landing-card { background: var(--bg-card); border: 2px solid var(--border); border-radius: 20px; padding: 40px; width: 300px; text-align: center; cursor: pointer; transition: all 0.3s; }
+        .landing-card:hover { border-color: var(--accent); transform: translateY(-5px); box-shadow: 0 10px 30px rgba(45,212,191,0.1); }
+        .landing-icon { font-size: 3rem; margin-bottom: 20px; display: block; }
+        .landing-title { font-size: 1.5rem; font-weight: 800; color: var(--text-main); margin-bottom: 10px; }
+        .landing-desc { color: var(--text-muted); font-size: 0.9rem; }
+        .pill-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+        .pill-rest { background: rgba(255,255,255,0.05); color: var(--text-muted); border: 1px solid var(--border); padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; }
+        .controls-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; align-items: center; background: var(--bg-input); padding: 10px; border-radius: 10px; }
+        .player-select-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-bottom: 20px; max-height: 200px; overflow-y: auto; background: var(--bg-body); padding: 10px; border-radius: 8px; border: 1px solid var(--border); }
+        .player-chk-label { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; cursor: pointer; color: var(--text-main); font-weight: 500; padding: 5px; border-radius: 4px; transition: background 0.2s; }
+        .player-chk-label:hover { background: var(--bg-input); }
+        .player-chk-label input { width: auto; margin: 0; cursor: pointer; accent-color: var(--accent); }
+        .score-input-grid { display: grid; gap: 10px; align-items: center; margin-top: 20px; background: rgba(0,0,0,0.2); padding: 15px; border-radius: 8px; }
+        .set-input { width: 100% !important; text-align: center; padding: 8px !important; font-weight: bold; }
+        .set-label { color: var(--text-muted); font-size: 0.8rem; text-align: center; text-transform: uppercase; }
+        .team-name-label { font-weight: 600; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 999; display: flex; justify-content: center; align-items: center; }
+        .modal { background: var(--bg-modal); padding: 25px; border-radius: 16px; width: 90%; max-width: 500px; border: 1px solid var(--border); box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+        .modal h2 { margin-top: 0; color: var(--accent); }
+        .config-area { width: 100%; background: var(--bg-input); color: white; border: 1px solid var(--border); padding: 10px; border-radius: 8px; font-family: monospace; font-size: 0.85rem; margin-bottom: 20px; box-sizing: border-box; }
+        .vs-text { color: var(--text-muted); padding: 0 10px; }
+
+        /* --- ACCESS GATE --- */
+        #accessGate {
+            position: fixed; inset: 0; background: var(--bg-body);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 9999;
+        }
+        .gate-card {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 20px; padding: 40px; width: 100%; max-width: 420px;
+            text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+        }
+        .gate-card h2 { color: var(--accent); margin-top: 0; font-size: 1.8rem; }
+        .gate-card p { color: var(--text-muted); margin-bottom: 24px; }
+        .gate-error { color: var(--danger); font-size: 0.85rem; margin-top: 10px; min-height: 20px; }
+        .gate-tabs { display: flex; gap: 0; margin-bottom: 24px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+        .gate-tab { flex: 1; padding: 10px; background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-weight: 600; transition: all 0.2s; font-size: 0.9rem; }
+        .gate-tab.active { background: var(--accent); color: #0f172a; }
+        .gate-input-group { text-align: left; margin-bottom: 16px; }
+        .gate-input-group label { color: var(--text-muted); }
+    </style>
+</head>
+<body>
+
+<!-- ACCESS GATE - shown until Firebase config + access code are verified -->
+<div id="accessGate">
+    <div class="gate-card">
+        <h2>Tournament Generator</h2>
+        <p>Enter your Firebase config and access code to continue.</p>
+
+        <div class="gate-tabs">
+            <button class="gate-tab active" onclick="setGateTab('join')">Join Tournament</button>
+            <button class="gate-tab" onclick="setGateTab('setup')">First-Time Setup</button>
+        </div>
+
+        <!-- JOIN TAB -->
+        <div id="gateJoin">
+            <div class="gate-input-group">
+                <label>Access Code</label>
+                <input type="password" id="gateCode" placeholder="Enter access code" onkeydown="if(event.key==='Enter') attemptJoin()">
+            </div>
+            <div id="gateJoinNote" style="font-size:0.8rem; color:var(--text-muted); margin-bottom:16px; display:none;">
+                Firebase config loaded from memory. You only need the access code.
+            </div>
+            <button class="action" style="margin-top:0;" onclick="attemptJoin()">Enter</button>
+            <div id="gateJoinError" class="gate-error"></div>
+        </div>
+
+        <!-- SETUP TAB -->
+        <div id="gateSetup" class="hidden">
+            <div class="gate-input-group">
+                <label>Firebase Config (paste the config object)</label>
+                <textarea id="gateFirebaseConfig" class="config-area" rows="5" placeholder='{ "apiKey": "...", "databaseURL": "...", ... }'></textarea>
+            </div>
+            <div class="gate-input-group">
+                <label>Choose an Access Code</label>
+                <input type="text" id="gateNewCode" placeholder="e.g. padel2025" autocomplete="off">
+                <div style="font-size:0.75rem; color:var(--text-muted); margin-top:6px;">
+                    Share this code with everyone who needs access. It becomes part of your Firebase path — keep it reasonably unique.
+                </div>
+            </div>
+            <button class="action" style="margin-top:0;" onclick="attemptSetup()">Save &amp; Connect</button>
+            <div id="gateSetupError" class="gate-error"></div>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <div class="header-row">
+        <h1 onclick="goHome()">Tournament Generator</h1>
+        <div style="display:flex; gap:10px;">
+            <button id="undoBtn" class="undo hidden" onclick="undoAction()">Undo</button>
+            <button id="cloudBtn" class="cloud-btn" onclick="openCloudModal()">Setup Cloud</button>
+        </div>
+    </div>
+
+    <div id="view-landing" class="view">
+        <div class="landing-container">
+            <div class="landing-card" onclick="startTournamentSelection()">
+                <span class="landing-icon">🏆</span>
+                <div class="landing-title">Create Tournament</div>
+                <div class="landing-desc">Full management with Schedule, Dashboard, and Leaderboards.</div>
+            </div>
+            <div class="landing-card" onclick="startSingleMatchMode()">
+                <span class="landing-icon">⚡</span>
+                <div class="landing-title">Record Single Match</div>
+                <div class="landing-desc">Quickly record a result with advanced set scoring.</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-sport-select" class="view hidden">
+        <div class="card" style="max-width:600px; margin:50px auto;">
+            <h2 style="text-align:center;">Select Sports</h2>
+            <div class="grid" style="margin-bottom:30px;">
+                <label style="padding:15px; border:1px solid var(--border); border-radius:8px; text-align:center;"><input type="checkbox" id="chk_padel" checked> Padel</label>
+                <label style="padding:15px; border:1px solid var(--border); border-radius:8px; text-align:center;"><input type="checkbox" id="chk_squash"> Squash</label>
+                <label style="padding:15px; border:1px solid var(--border); border-radius:8px; text-align:center;"><input type="checkbox" id="chk_badminton"> Badminton</label>
+            </div>
+            <button class="action" onclick="confirmTournamentStart()">Continue to Setup</button>
+        </div>
+    </div>
+
+    <div id="main-nav" class="nav hidden">
+        <button class="nav-item nav-home" onclick="goHome()">Home</button>
+        <div class="nav-item active" data-tab="setup" onclick="switchTab('setup')">Setup</div>
+        <div class="nav-item" data-tab="players" onclick="switchTab('players')">Participants</div>
+        <div class="nav-item" data-tab="schedule" onclick="switchTab('schedule')">Schedule</div>
+        <div class="nav-item" data-tab="dashboard" onclick="switchTab('dashboard')">Live Dashboard</div>
+        <div class="nav-item" data-tab="results" onclick="switchTab('results')">Results</div>
+        <div class="nav-item" data-tab="standings" onclick="switchTab('standings')">Leaderboard</div>
+    </div>
+
+    <div id="view-setup" class="view hidden">
+        <div class="card">
+            <h2>Configuration</h2>
+            <div class="grid" id="configContainer"></div>
+            <button class="action" onclick="saveConfigFromUI()">Save Configuration</button>
+        </div>
+    </div>
+
+    <div id="view-players" class="view hidden">
+        <div class="card">
+            <h2>Participants <span id="pCount" style="color:var(--accent); font-size:1rem;">(0)</span></h2>
+            <div style="display:flex; gap:10px; margin-bottom:20px; flex-wrap:wrap;">
+                <input type="text" id="newPlayer" placeholder="Name" style="flex:1; min-width:120px;">
+                <select id="newSkill" style="width:120px;">
+                    <option value="5">Skill 5</option>
+                    <option value="10">Skill 10 (Pro)</option>
+                    <option value="1">Skill 1 (Novice)</option>
+                </select>
+                <input type="text" id="newAvatar" placeholder="🎾" style="width:60px; text-align:center;">
+                <button class="sm" onclick="addPlayer()">Add</button>
+            </div>
+            <div id="playerList" class="grid" style="grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));"></div>
+        </div>
+    </div>
+
+    <div id="view-schedule" class="view hidden">
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h2>Planner</h2>
+                <button class="sm" onclick="document.getElementById('generator').classList.toggle('hidden')">+ Create Schedule</button>
+            </div>
+            
+            <div id="generator" class="card hidden" style="background:rgba(45,212,191,0.05); border-color:var(--accent);">
+                <h3>Generate Matches</h3>
+                <div class="grid">
+                    <div><label>Sport</label><select id="gen_sport"></select></div>
+                    <div>
+                        <label>Style</label>
+                        <select id="gen_mode">
+                            <option value="round-robin">Round Robin / League</option>
+                            <option value="americano">Americano (Individual Pts)</option>
+                            <option value="mexicano">Mexicano (Skill Matching)</option>
+                            <option value="bracket">Bracket (Seeded by Skill)</option>
+                            <option value="king">King of the Court</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="margin-top:15px;">
+                    <label>Select Active Players</label>
+                    <div style="margin-bottom:5px;">
+                        <button class="sm" onclick="toggleGenPlayers(true)">All</button>
+                        <button class="sm" onclick="toggleGenPlayers(false)">None</button>
+                    </div>
+                    <div id="genPlayerList" class="player-select-grid"></div>
+                </div>
+                <button class="gen" onclick="generateSchedule()">Generate</button>
+            </div>
+
+            <div style="text-align:right; margin-bottom:10px;">
+                <button class="sm" onclick="openManualModal()">+ Add Manual Match</button>
+            </div>
+
+            <div class="controls-bar" id="schedule-controls">
+                <button class="nav-item active sch-btn" onclick="setScheduleFilter('all', this)">All</button>
+                <input type="text" id="scheduleSearch" placeholder="Search player..." onkeyup="renderScheduleList()" style="width:auto; flex-grow:1; margin-bottom:0; background:var(--bg-body);">
+            </div>
+
+            <div id="scheduleList"></div>
+            <p id="noSchedule" style="text-align:center; color:var(--text-muted); display:none;">No matches scheduled.</p>
+        </div>
+    </div>
+
+    <div id="view-dashboard" class="view hidden">
+        <div class="dashboard-header">
+            <h2>Live Courts</h2>
+            <div class="timer-box">
+                <div id="timerDisplay" class="timer-display">00:00</div>
+                <div class="timer-controls">
+                    <button class="sm" onclick="startTimer(10)">10m</button>
+                    <button class="sm" onclick="startTimer(20)">20m</button>
+                    <button class="sm" onclick="stopTimer()">Stop</button>
+                </div>
+            </div>
+        </div>
+        <div id="dashboardContainer"></div>
+        <div class="grid" style="margin-top:20px;">
+            <div class="card"><h3>Active Queue</h3><div id="queueList"></div></div>
+            <div class="card"><h3>Resting</h3><div id="restingList" class="pill-grid"></div></div>
+        </div>
+    </div>
+
+    <div id="view-results" class="view hidden">
+        <div class="card">
+            <h2>Results</h2>
+            <div class="controls-bar" id="results-controls">
+                <button class="nav-item active res-btn" onclick="setResultFilter('all',this)">All</button>
+                <input type="text" id="resultSearch" placeholder="Search player..." onkeyup="renderResults()" style="width:auto; flex-grow:1; margin-bottom:0; background:var(--bg-body);">
+            </div>
+            <div id="resultsContainer"></div>
+            <br>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                    <input type="file" id="importFile" style="display:none" onchange="importResults(this)">
+                    <button class="import" onclick="document.getElementById('importFile').click()">Import</button>
+                    <button class="export" onclick="exportToCSV('matches')">Export CSV</button>
+                </div>
+                <button class="danger" onclick="clearAllResults()">Clear All</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-standings" class="view hidden">
+        <div class="card">
+            <h2>Leaderboard</h2>
+            <div class="controls-bar" id="standings-controls">
+                <button class="nav-item active lb-btn" onclick="setLBFilter('all',this)">All</button>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th onclick="setSort('name')">Player</th>
+                        <th onclick="setSort('played')">PL</th>
+                        <th onclick="setSort('w')">W</th>
+                        <th onclick="setSort('l')">L</th>
+                        <th onclick="setSort('diff')">G-Diff</th>
+                        <th onclick="setSort('rawPts')">Pts</th>
+                        <th class="col-highlight" onclick="setSort('wtdPts')">W. Pts</th>
+                    </tr>
+                </thead>
+                <tbody id="leaderboardBody"></tbody>
+            </table>
+            <br>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <button class="export" onclick="exportToCSV('standings')">Export CSV</button>
+                <button class="danger" onclick="nuke()">Factory Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-single-match" class="view hidden">
+        <div class="card" style="max-width:700px; margin:0 auto;">
+            <div style="display:flex; justify-content:space-between;">
+                <h2>Quick Match</h2>
+                <button class="sm" onclick="goHome()">Home</button>
+            </div>
+            <div class="grid">
+                <div><label>Sport</label><select id="sm_sport"><option value="padel">Padel</option><option value="squash">Squash</option><option value="badminton">Badminton</option></select></div>
+                <div><label>Format</label><select id="sm_format" onchange="renderSingleMatchInputs()"><option value="singles">Singles</option><option value="doubles">Doubles</option></select></div>
+            </div>
+            <div style="margin-top:10px;"><label>Sets</label><select id="sm_sets" onchange="renderScoreInputs()"><option value="1">1 Set</option><option value="3">3 Sets</option><option value="5">5 Sets</option></select></div>
+            <div id="sm_players_container" style="margin:20px 0;"></div>
+            <div id="sm_score_container"></div>
+            <div style="text-align:right; margin-top:20px;"><button class="action" onclick="saveSingleMatch()">Record Result</button></div>
+        </div>
+        <div class="card" style="max-width:700px; margin:20px auto;"><h3>History</h3><div id="singleMatchHistory"></div></div>
+    </div>
+</div>
+
+<!-- MODALS -->
+<div id="cloudModal" class="modal-overlay hidden">
+    <div class="modal">
+        <h2>Cloud Connection</h2>
+        <p style="color:var(--text-muted);">Currently connected as: <strong id="cloudPathDisplay" style="color:var(--accent);"></strong></p>
+        <p style="color:var(--text-muted); font-size:0.9rem;">To switch tournament or reconfigure, use the button below. This will reload the page.</p>
+        <div style="text-align:right; gap:10px; display:flex; justify-content:flex-end; margin-top:20px;">
+            <button class="danger" onclick="document.getElementById('cloudModal').classList.add('hidden')">Close</button>
+            <button class="action" style="width:auto; margin:0;" onclick="reconfigure()">Reconfigure</button>
+        </div>
+    </div>
+</div>
+
+<div id="manualModal" class="modal-overlay hidden">
+    <div class="modal">
+        <h2>Create Manual Match</h2>
+        <div class="grid">
+            <div><label>Sport</label><select id="man_sport"></select></div>
+            <div><label>Format</label><select id="man_format" onchange="renderManualInputs()"><option value="singles">Singles</option><option value="doubles">Doubles</option></select></div>
+        </div>
+        <div id="man_players_container" style="margin:20px 0;"></div>
+        <div style="text-align:right; gap:10px; display:flex; justify-content:flex-end;">
+            <button class="danger" onclick="document.getElementById('manualModal').classList.add('hidden')">Cancel</button>
+            <button class="action" style="width:auto; margin:0;" onclick="saveManualMatch()">Add</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // =====================================================================
+    // STATE
+    // =====================================================================
+    const defaultData = {
+        players: [],
+        matches: [],
+        config: {
+            padel:    { type:'doubles', points:32, courts:1, weight:0.5, sets:1 },
+            squash:   { type:'singles', points:11, courts:2, weight:1.0, sets:3 },
+            badminton:{ type:'singles', points:21, courts:2, weight:1.0, sets:3 }
+        },
+        playerData: {}
+    };
+
+    let db = JSON.parse(localStorage.getItem('td45_db')) || JSON.parse(JSON.stringify(defaultData));
+    let lbFilter = 'all', lbSort = 'wtdPts', lbAsc = false;
+    let resFilter = 'all', schFilter = 'all';
+    let activeSports = ['padel'];
+    let undoStack = [];
+    let timerInterval;
+    let isSingleMode = false;
+
+    // =====================================================================
+    // ACCESS GATE
+    // =====================================================================
+    // The access code is used as the Firebase path segment:
+    //   tournaments/<access_code>/tournament_data
+    // This means only people who know the code can read/write the data.
+    // The Firebase rules allow read/write on tournaments/$session_token/** with no auth.
+
+    let firebasePath = null; // set after successful gate entry
+
+    function setGateTab(tab) {
+        document.querySelectorAll('.gate-tab').forEach((t, i) => {
+            t.classList.toggle('active', (i === 0 && tab === 'join') || (i === 1 && tab === 'setup'));
+        });
+        document.getElementById('gateJoin').classList.toggle('hidden', tab !== 'join');
+        document.getElementById('gateSetup').classList.toggle('hidden', tab !== 'setup');
+    }
+
+    // Sanitize code: only alphanumeric + dash/underscore, max 40 chars
+    function sanitizeCode(code) {
+        return code.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
+    }
+
+    // Hash the code with SHA-256 so the raw password never hits Firebase paths
+    async function hashCode(code) {
+        const msgBuffer = new TextEncoder().encode(code);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        return hashArray.map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+    }
+
+    async function attemptJoin() {
+        const errEl = document.getElementById('gateJoinError');
+        errEl.textContent = '';
+        const raw = document.getElementById('gateCode').value;
+        if (!raw) { errEl.textContent = 'Enter the access code.'; return; }
+
+        const savedCfg = localStorage.getItem('td45_firebase_config');
+        if (!savedCfg) {
+            errEl.textContent = 'No Firebase config found. Use "First-Time Setup" tab.';
+            return;
+        }
+
+        errEl.textContent = 'Connecting...';
+        const hashed = await hashCode(sanitizeCode(raw));
+        try {
+            await initFirebase(JSON.parse(savedCfg), hashed);
+            document.getElementById('gateCode').value = '';
+        } catch(e) {
+            errEl.textContent = 'Connection failed: ' + e.message;
+        }
+    }
+
+    async function attemptSetup() {
+        const errEl = document.getElementById('gateSetupError');
+        errEl.textContent = '';
+        const rawCfgText = document.getElementById('gateFirebaseConfig').value.trim();
+        const rawCode    = document.getElementById('gateNewCode').value.trim();
+
+        if (!rawCfgText) { errEl.textContent = 'Paste your Firebase config.'; return; }
+        if (!rawCode)    { errEl.textContent = 'Choose an access code.'; return; }
+
+        let cfg;
+        try {
+            const jsonStr = rawCfgText.match(/\{[\s\S]*\}/)[0];
+            cfg = JSON.parse(jsonStr.replace(/(['"])?([a-zA-Z0-9_]+)(['"])?:/g, '"$2": ').replace(/'/g, '"'));
+        } catch(e) {
+            errEl.textContent = 'Could not parse Firebase config. Make sure you paste the full object.';
+            return;
+        }
+
+        errEl.textContent = 'Connecting...';
+        const hashed = await hashCode(sanitizeCode(rawCode));
+        try {
+            localStorage.setItem('td45_firebase_config', JSON.stringify(cfg));
+            await initFirebase(cfg, hashed);
+        } catch(e) {
+            errEl.textContent = 'Connection failed: ' + e.message;
+        }
+    }
+
+    async function initFirebase(cfg, hashedCode) {
+        // Wait for the Firebase module to be ready (it loads async)
+        let attempts = 0;
+        while (!window.firebaseModules && attempts < 20) {
+            await new Promise(r => setTimeout(r, 150));
+            attempts++;
+        }
+        if (!window.firebaseModules) throw new Error("Firebase SDK not loaded. Check your internet connection.");
+
+        if (!window.firebaseApp) {
+            window.firebaseApp = window.firebaseModules.initializeApp(cfg);
+        }
+        window.firebaseDb = window.firebaseModules.getDatabase(window.firebaseApp);
+        firebasePath = `tournaments/${hashedCode}/tournament_data`;
+
+        // Test connection by reading the path
+        await new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => reject(new Error("Timed out. Check your Firebase config and database URL.")), 8000);
+            window.firebaseModules.onValue(
+                window.firebaseModules.ref(window.firebaseDb, firebasePath),
+                snapshot => {
+                    clearTimeout(timeout);
+                    if (snapshot.val()) {
+                        db = snapshot.val();
+                    }
+                    resolve();
+                },
+                reject,
+                { onlyOnce: true }
+            );
+        });
+
+        // Now set up the live listener for ongoing sync
+        window.firebaseModules.onValue(
+            window.firebaseModules.ref(window.firebaseDb, firebasePath),
+            snapshot => { if (snapshot.val()) { db = snapshot.val(); renderAll(); } }
+        );
+
+        // Update UI: hide gate, show app
+        document.getElementById('accessGate').style.display = 'none';
+        document.getElementById('cloudBtn').innerText = 'Connected';
+        document.getElementById('cloudBtn').classList.add('connected');
+        const display = document.getElementById('cloudPathDisplay');
+        if (display) display.textContent = firebasePath;
+
+        switchTab('landing');
+    }
+
+    // Check if we can auto-connect (returning user with saved config)
+    (async () => {
+        const savedCfg = localStorage.getItem('td45_firebase_config');
+        if (savedCfg) {
+            // Show note that config is saved, only code needed
+            document.getElementById('gateJoinNote').style.display = 'block';
+        }
+        // Do NOT auto-connect - always require the access code on page load
+        // This ensures the code acts as a real gate even on returning visits
+    })();
+
+    // =====================================================================
+    // UNDO / SAVE
+    // =====================================================================
+    function pushState() {
+        undoStack.push(JSON.stringify(db));
+        if (undoStack.length > 10) undoStack.shift();
+        document.getElementById('undoBtn').classList.remove('hidden');
+    }
+
+    function undoAction() {
+        if (!undoStack.length) return;
+        db = JSON.parse(undoStack.pop());
+        save(false);
+        renderAll();
+        if (!undoStack.length) document.getElementById('undoBtn').classList.add('hidden');
+    }
+
+    function save(push = true) {
+        if (push) pushState();
+        localStorage.setItem('td45_db', JSON.stringify(db));
+        if (window.firebaseDb && firebasePath) {
+            window.firebaseModules.set(
+                window.firebaseModules.ref(window.firebaseDb, firebasePath),
+                db
+            );
+        }
+    }
+
+    // =====================================================================
+    // CLOUD
+    // =====================================================================
+    function openCloudModal() {
+        document.getElementById('cloudPathDisplay').textContent = firebasePath || 'not connected';
+        document.getElementById('cloudModal').classList.remove('hidden');
+    }
+
+    function reconfigure() {
+        localStorage.removeItem('td45_firebase_config');
+        location.reload();
+    }
+
+    // =====================================================================
+    // NAVIGATION
+    // =====================================================================
+    function goHome() {
+        switchTab('landing');
+        document.getElementById('main-nav').classList.add('hidden');
+    }
+
+    function startTournamentSelection() { switchTab('sport-select'); }
+
+    function confirmTournamentStart() {
+        activeSports = [];
+        if (document.getElementById('chk_padel').checked)    activeSports.push('padel');
+        if (document.getElementById('chk_squash').checked)   activeSports.push('squash');
+        if (document.getElementById('chk_badminton').checked) activeSports.push('badminton');
+        if (!activeSports.length) return alert("Select at least one sport");
+        renderConfigUI();
+        updateUI();
+        document.getElementById('main-nav').classList.remove('hidden');
+        switchTab('setup');
+    }
+
+    function startSingleMatchMode() {
+        isSingleMode = true;
+        renderSingleMatchInputs();
+        renderScoreInputs();
+        renderSingleMatchHistory();
+        switchTab('single-match');
+    }
+
+    function switchTab(t) {
+        document.querySelectorAll('.view').forEach(e => e.classList.add('hidden'));
+        const view = document.getElementById('view-' + t);
+        if (view) view.classList.remove('hidden');
+
+        // Update nav highlight using data-tab attribute (more robust than index)
+        document.querySelectorAll('#main-nav .nav-item[data-tab]').forEach(el => {
+            el.classList.toggle('active', el.dataset.tab === t);
+        });
+
+        if (t === 'dashboard') renderDashboard();
+        if (t === 'schedule')  { renderScheduleList(); renderGenPlayers(); }
+        if (t === 'results')   renderResults();
+        if (t === 'standings') renderStandings();
+        if (t === 'players')   renderPlayers();
+    }
+
+    function renderAll() {
+        renderDashboard();
+        renderResults();
+        renderStandings();
+        renderPlayers();
+        renderScheduleList();
+    }
+
+    function updateUI() {
+        const opts = activeSports.map(s => `<option value="${s}">${s.toUpperCase()}</option>`).join('');
+        document.getElementById('gen_sport').innerHTML = opts;
+        // Populate man_sport with same options (FIX: was empty if modal opened early)
+        document.getElementById('man_sport').innerHTML = opts;
+
+        // Results filter buttons
+        document.getElementById('results-controls').innerHTML =
+            `<button class="nav-item active res-btn" onclick="setResultFilter('all',this)">All</button>` +
+            activeSports.map(s => `<button class="nav-item res-btn" onclick="setResultFilter('${s}',this)">${s}</button>`).join('') +
+            `<input type="text" id="resultSearch" placeholder="Search..." onkeyup="renderResults()" style="width:auto; flex-grow:1; margin-bottom:0; background:var(--bg-body);">`;
+
+        // Standings filter buttons
+        document.getElementById('standings-controls').innerHTML =
+            `<button class="nav-item active lb-btn" onclick="setLBFilter('all',this)">All</button>` +
+            activeSports.map(s => `<button class="nav-item lb-btn" onclick="setLBFilter('${s}',this)">${s}</button>`).join('');
+
+        // Schedule filter buttons
+        document.getElementById('schedule-controls').innerHTML =
+            `<button class="nav-item active sch-btn" onclick="setScheduleFilter('all',this)">All</button>` +
+            activeSports.map(s => `<button class="nav-item sch-btn" onclick="setScheduleFilter('${s}',this)">${s}</button>`).join('') +
+            `<input type="text" id="scheduleSearch" placeholder="Search..." onkeyup="renderScheduleList()" style="width:auto; flex-grow:1; margin-bottom:0; background:var(--bg-body);">`;
+    }
+
+    // =====================================================================
+    // SETUP / CONFIG
+    // =====================================================================
+    function renderConfigUI() {
+        document.getElementById('configContainer').innerHTML = activeSports.map(s => {
+            const d = db.config[s];
+            if (!d.sets) d.sets = 1;
+            return `
+            <div style="border-left:3px solid var(--${s}); padding-left:10px; margin-bottom:15px;">
+                <h3 style="color:var(--${s})">${s.toUpperCase()}</h3>
+                <div class="grid">
+                    <div>
+                        <label>Format</label>
+                        <select id="cfg_${s}_type">
+                            <option value="singles" ${d.type==='singles'?'selected':''}>Singles</option>
+                            <option value="doubles" ${d.type==='doubles'?'selected':''}>Doubles</option>
+                        </select>
+                    </div>
+                    <div><label>Courts</label><input type="number" id="cfg_${s}_courts" value="${d.courts}" min="1"></div>
+                    <div>
+                        <label>Sets</label>
+                        <select id="cfg_${s}_sets">
+                            <option value="1" ${d.sets===1?'selected':''}>1</option>
+                            <option value="3" ${d.sets===3?'selected':''}>3</option>
+                            <option value="5" ${d.sets===5?'selected':''}>5</option>
+                        </select>
+                    </div>
+                    <div><label>Max Pts</label><input type="number" id="cfg_${s}_points" value="${d.points}"></div>
+                    <div><label>Weight</label><input type="number" id="cfg_${s}_weight" value="${d.weight}" step="0.1"></div>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function saveConfigFromUI() {
+        activeSports.forEach(s => {
+            db.config[s].type   = document.getElementById(`cfg_${s}_type`).value;
+            db.config[s].courts = parseInt(document.getElementById(`cfg_${s}_courts`).value);
+            db.config[s].sets   = parseInt(document.getElementById(`cfg_${s}_sets`).value);
+            db.config[s].points = parseInt(document.getElementById(`cfg_${s}_points`).value);
+            db.config[s].weight = parseFloat(document.getElementById(`cfg_${s}_weight`).value);
+        });
+        save();
+        switchTab('players');
+    }
+
+    // =====================================================================
+    // PLAYERS
+    // =====================================================================
+    function addPlayer() {
+        const v  = document.getElementById('newPlayer').value.trim();
+        const sk = parseInt(document.getElementById('newSkill').value);
+        const av = document.getElementById('newAvatar').value || '👤';
+        if (v && !db.players.includes(v)) {
+            db.players.push(v);
+            if (!db.playerData) db.playerData = {};
+            db.playerData[v] = { skill: sk, avatar: av };
+            save();
+            renderPlayers();
+            renderGenPlayers();
+            document.getElementById('newPlayer').value = '';
+        }
+    }
+
+    function renderPlayers() {
+        document.getElementById('playerList').innerHTML = db.players.map((p, i) => {
+            const meta = (db.playerData && db.playerData[p]) ? db.playerData[p] : { skill:5, avatar:'👤' };
+            const last5 = db.matches
+                .filter(m => m.s1 !== null && (m.p1.includes(p) || m.p2.includes(p)))
+                .sort((a,b) => b.id - a.id)
+                .slice(0, 5);
+            const formHTML = last5.map(m => {
+                const isP1 = m.p1.includes(p);
+                const w    = parseInt(m.s1) > parseInt(m.s2);
+                const win  = (isP1 && w) || (!isP1 && !w);
+                return `<div class="form-dot ${win ? 'w' : 'l'}"></div>`;
+            }).join('');
+            return `
+            <div class="player-item" onclick="editPlayer(${i})">
+                <span class="player-avatar">${meta.avatar}</span>
+                <div><div>${p}</div><div class="form-guide">${formHTML}</div></div>
+                <span class="player-skill">Lv ${meta.skill}</span>
+            </div>`;
+        }).join('');
+        document.getElementById('pCount').innerText = `(${db.players.length})`;
+    }
+
+    function editPlayer(i) {
+        const oldName = db.players[i];
+        const n = prompt("Edit name (blank to delete):", oldName);
+        if (n === null) return;
+        if (n === '') {
+            if (confirm("Delete player?")) {
+                db.players.splice(i, 1);
+                save();
+                renderPlayers();
+            }
+        } else if (n !== oldName) {
+            // FIX: rename in matches BEFORE updating the players array
+            updatePlayerNames(oldName, n);
+            db.players[i] = n;
+            if (db.playerData && db.playerData[oldName]) {
+                db.playerData[n] = db.playerData[oldName];
+                delete db.playerData[oldName];
+            }
+            save();
+            renderPlayers();
+        }
+    }
+
+    function updatePlayerNames(oldN, newN) {
+        db.matches.forEach(m => {
+            const rep = str => str.split('&').map(p => p.trim() === oldN ? newN : p.trim()).join(' & ');
+            m.p1 = rep(m.p1);
+            m.p2 = rep(m.p2);
+        });
+    }
+
+    // =====================================================================
+    // SCHEDULE GENERATOR
+    // =====================================================================
+    function renderGenPlayers() {
+        document.getElementById('genPlayerList').innerHTML = db.players.map(p =>
+            `<label class="player-chk-label"><input type="checkbox" value="${p}" checked> ${p}</label>`
+        ).join('');
+    }
+
+    function toggleGenPlayers(v) {
+        document.querySelectorAll('#genPlayerList input').forEach(c => c.checked = v);
+    }
+
+    function generateSchedule() {
+        const s    = document.getElementById('gen_sport').value;
+        const mode = document.getElementById('gen_mode').value;
+        const p    = Array.from(document.querySelectorAll('#genPlayerList input:checked')).map(i => i.value);
+        const minP = db.config[s].type === 'doubles' ? 4 : 2;
+        if (p.length < minP) return alert(`Need at least ${minP} players for this format`);
+        if (!confirm(`Generate ${mode} for ${s}? Unplayed matches will be cleared.`)) return;
+
+        db.matches = db.matches.filter(m => m.s1 !== null);
+
+        const getStats = name => {
+            let pts = 0;
+            const weight = db.config[s].weight || 1;
+            db.matches.filter(m => m.sport === s && m.s1 !== null).forEach(m => {
+                const w = parseInt(m.s1) > parseInt(m.s2);
+                if (m.p1.includes(name)) pts += (w  ? 3 : 1) * weight;
+                if (m.p2.includes(name)) pts += (!w ? 3 : 1) * weight;
+            });
+            return pts;
+        };
+        const getSkill = name => (db.playerData && db.playerData[name]) ? db.playerData[name].skill : 5;
+
+        if (mode === 'round-robin' || mode === 'americano') {
+            const label = mode === 'americano' ? 'Americano' : 'RR';
+            if (db.config[s].type === 'singles') {
+                for (let i = 0; i < p.length; i++)
+                    for (let j = i+1; j < p.length; j++)
+                        createMatch(s, p[i], p[j], label);
+            } else {
+                // Doubles mixer: generate all valid team pairs
+                // FIX: removed the random 0.85 filter that was skipping ~85% of matches
+                const pairs = [];
+                for (let i = 0; i < p.length; i++)
+                    for (let j = i+1; j < p.length; j++)
+                        pairs.push([p[i], p[j]]);
+                for (let i = 0; i < pairs.length; i++)
+                    for (let k = i+1; k < pairs.length; k++) {
+                        const [a,b] = pairs[i], [c,d] = pairs[k];
+                        if (!pairs[i].includes(c) && !pairs[i].includes(d))
+                            createMatch(s, pairs[i].join(' & '), pairs[k].join(' & '), label + ' Doubles');
+                    }
+            }
+        } else if (mode === 'mexicano') {
+            const hasMatches = db.matches.some(m => m.sport === s && m.s1 !== null);
+            const sorted = [...p].sort((a,b) => hasMatches ? getStats(b) - getStats(a) : getSkill(b) - getSkill(a));
+            for (let i = 0; i < sorted.length; i += 2)
+                if (sorted[i+1]) createMatch(s, sorted[i], sorted[i+1], 'Mexicano');
+        } else if (mode === 'bracket') {
+            const seeded = [...p].sort((a,b) => getSkill(b) - getSkill(a));
+            let l = 0, r = seeded.length - 1;
+            while (l < r) { createMatch(s, seeded[l], seeded[r], 'Bracket'); l++; r--; }
+        } else if (mode === 'king') {
+            const shuffled = [...p].sort(() => Math.random() - 0.5);
+            for (let i = 0; i < shuffled.length; i += 2)
+                if (shuffled[i+1]) createMatch(s, shuffled[i], shuffled[i+1], 'King Court');
+        }
+
+        save();
+        renderScheduleList();
+        switchTab('dashboard');
+    }
+
+    function createMatch(s, p1, p2, m) {
+        db.matches.push({
+            id:    String(Date.now()) + String(Math.floor(Math.random() * 1e9)), // STRING id to avoid float precision bugs
+            sport: s,
+            p1:    p1,
+            p2:    p2,
+            s1:    null,
+            s2:    null,
+            meta:  m
+        });
+    }
+
+    // FIX: Added setScheduleFilter (was missing entirely)
+    function setScheduleFilter(f, btn) {
+        schFilter = f;
+        document.querySelectorAll('#schedule-controls .sch-btn').forEach(x => x.classList.remove('active'));
+        btn.classList.add('active');
+        renderScheduleList();
+    }
+
+    function renderScheduleList() {
+        const searchEl = document.getElementById('scheduleSearch');
+        const search   = searchEl ? searchEl.value.toLowerCase() : '';
+        let q = db.matches.filter(m => m.s1 === null).sort((a,b) => a.id > b.id ? 1 : -1);
+        if (schFilter !== 'all') q = q.filter(m => m.sport === schFilter);
+        if (search) q = q.filter(m => m.p1.toLowerCase().includes(search) || m.p2.toLowerCase().includes(search));
+
+        document.getElementById('scheduleList').innerHTML = q.map(m => `
+            <div class="queue-item">
+                <div>
+                    <span style="color:var(--${m.sport}); font-weight:bold; margin-right:10px;">${m.sport.toUpperCase()}</span>
+                    <span style="font-size:0.75rem; color:var(--text-muted); margin-right:10px;">[${m.meta}]</span>
+                    ${m.p1} vs ${m.p2}
+                </div>
+                <button class="icon-btn trash" onclick="deleteMatch('${m.id}')">✕</button>
+            </div>`
+        ).join('');
+        document.getElementById('noSchedule').style.display = q.length ? 'none' : 'block';
+    }
+
+    // =====================================================================
+    // DASHBOARD
+    // =====================================================================
+    function startTimer(min) {
+        let sec = min * 60;
+        clearInterval(timerInterval);
+        const display = document.getElementById('timerDisplay');
+        display.classList.remove('timer-over');
+        timerInterval = setInterval(() => {
+            sec--;
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            display.innerText = `${m}:${s < 10 ? '0' : ''}${s}`;
+            if (sec <= 0) {
+                clearInterval(timerInterval);
+                display.innerText = "TIME UP";
+                display.classList.add('timer-over');
+                // Attempt audio - may be blocked if no user interaction since page load
+                try { new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg').play().catch(()=>{}); } catch(e) {}
+            }
+        }, 1000);
+    }
+
+    function stopTimer() {
+        clearInterval(timerInterval);
+        document.getElementById('timerDisplay').innerText = "00:00";
+        document.getElementById('timerDisplay').classList.remove('timer-over');
+    }
+
+    function renderDashboard() {
+        const c = document.getElementById('dashboardContainer');
+        c.innerHTML = '';
+        const q = db.matches.filter(m => m.s1 === null).sort((a,b) => a.id > b.id ? 1 : -1);
+
+        // Collect all names already on a court (split doubles properly)
+        const onCourtNames = new Set();
+        q.filter(m => m.courtId).forEach(m => {
+            m.p1.split('&').forEach(p => onCourtNames.add(p.trim()));
+            m.p2.split('&').forEach(p => onCourtNames.add(p.trim()));
+        });
+
+        activeSports.forEach(s => {
+            const limit    = db.config[s].courts;
+            const assigned = q.filter(m => m.sport === s && m.courtId);
+
+            // Auto-assign to empty court slots
+            if (assigned.length < limit) {
+                q.filter(m => m.sport === s && !m.courtId).forEach(m => {
+                    if (assigned.length >= limit) return;
+                    const names = [...m.p1.split('&'), ...m.p2.split('&')].map(x => x.trim());
+                    if (names.some(n => onCourtNames.has(n))) return;
+                    m.courtId = String(Date.now()) + String(Math.floor(Math.random()*1e6));
+                    assigned.push(m);
+                    names.forEach(n => onCourtNames.add(n));
+                });
+                save();
+            }
+
+            let html = '';
+            for (let i = 1; i <= limit; i++) {
+                const m = assigned[i-1];
+                if (m) {
+                    html += `
+                    <div class="court-box active">
+                        <div class="court-header">Court ${i} - ${m.meta}</div>
+                        <div class="court-content">
+                            <div class="match-display">
+                                <span class="md-left">${m.p1}</span>
+                                <span class="md-vs">vs</span>
+                                <span class="md-right">${m.p2}</span>
+                            </div>
+                        </div>
+                        <div class="live-score-area">
+                            <input id="in_s1_${m.id}" type="number" min="0" style="width:50px;">
+                            <span style="color:var(--text-muted)">:</span>
+                            <input id="in_s2_${m.id}" type="number" min="0" style="width:50px;">
+                            <button class="record-btn-small" onclick="recordScore('${m.id}')">Done</button>
+                        </div>
+                    </div>`;
+                } else {
+                    html += `
+                    <div class="court-box">
+                        <div class="court-header">Court ${i}</div>
+                        <div class="court-content">
+                            <div style="color:var(--text-muted)">Available</div>
+                            <button class="force-btn" onclick="forceNext('${s}', ${i})">Force Next</button>
+                        </div>
+                    </div>`;
+                }
+            }
+            c.innerHTML += `
+            <div class="sport-section ss-${s}">
+                <h3 style="color:var(--${s}); margin-top:0;">${s.toUpperCase()}</h3>
+                <div class="courts-container">${html}</div>
+            </div>`;
+        });
+
+        const waiting = q.filter(m => !m.courtId);
+        document.getElementById('queueList').innerHTML = waiting.length
+            ? waiting.map(m => `
+            <div class="queue-item">
+                <div><span style="color:var(--${m.sport})">${m.sport.toUpperCase()}</span> ${m.p1} vs ${m.p2}</div>
+            </div>`).join('')
+            : '<div style="color:var(--text-muted); font-size:0.9rem;">Queue empty</div>';
+
+        const restingSet = new Set(db.players);
+        onCourtNames.forEach(n => restingSet.delete(n));
+        // Also remove players in queue from resting
+        waiting.forEach(m => {
+            m.p1.split('&').forEach(p => restingSet.delete(p.trim()));
+            m.p2.split('&').forEach(p => restingSet.delete(p.trim()));
+        });
+        document.getElementById('restingList').innerHTML = [...restingSet].map(p =>
+            `<div class="pill-rest">${p}</div>`
+        ).join('') || '<div style="color:var(--text-muted); font-size:0.9rem;">Everyone is active</div>';
+    }
+
+    function recordScore(id) {
+        const m  = db.matches.find(x => x.id === id);
+        if (!m) return;
+        const s1 = document.getElementById(`in_s1_${id}`).value;
+        const s2 = document.getElementById(`in_s2_${id}`).value;
+        if (s1 === '') return alert("Enter a score");
+        m.s1 = s1;
+        m.s2 = s2 || '0';
+        m.timestamp = new Date().toLocaleString();
+        delete m.courtId;
+        save();
+        renderAll();
+    }
+
+    function forceNext(s, cIdx) {
+        const q = db.matches.filter(m => m.sport === s && !m.courtId && m.s1 === null).sort((a,b) => a.id > b.id ? 1 : -1);
+        if (q.length > 0) {
+            q[0].courtId = String(Date.now());
+            save();
+            renderDashboard();
+        } else {
+            alert("No matches in queue for " + s);
+        }
+    }
+
+    // =====================================================================
+    // RESULTS
+    // =====================================================================
+    // FIX: Added setResultFilter (was missing entirely)
+    function setResultFilter(f, btn) {
+        resFilter = f;
+        document.querySelectorAll('#results-controls .res-btn').forEach(x => x.classList.remove('active'));
+        btn.classList.add('active');
+        renderResults();
+    }
+
+    function renderResults() {
+        const searchEl = document.getElementById('resultSearch');
+        const search   = searchEl ? searchEl.value.toLowerCase() : '';
+        let matches = db.matches.filter(m => m.s1 !== null).sort((a,b) => a.id > b.id ? -1 : 1);
+        if (resFilter !== 'all') matches = matches.filter(m => m.sport === resFilter);
+        if (search) matches = matches.filter(m =>
+            m.p1.toLowerCase().includes(search) || m.p2.toLowerCase().includes(search)
+        );
+        document.getElementById('resultsContainer').innerHTML = matches.map(m =>
+            `<div class="match-card" style="border-left:4px solid var(--${m.sport})">
+                <div class="match-players">
+                    <span>${m.p1}</span>
+                    <span class="vs-text">vs</span>
+                    <span>${m.p2}</span>
+                </div>
+                <div style="font-weight:700; color:var(--accent); white-space:nowrap;">${m.meta} &nbsp; ${m.s1}–${m.s2}</div>
+                <button class="icon-btn trash" onclick="deleteMatch('${m.id}')">✕</button>
+            </div>`
+        ).join('') || '<p style="color:var(--text-muted); text-align:center;">No results yet.</p>';
+    }
+
+    function deleteMatch(id) {
+        if (confirm("Delete this match?")) {
+            db.matches = db.matches.filter(m => m.id !== id);
+            save();
+            renderAll();
+        }
+    }
+
+    function clearAllResults() {
+        if (confirm("Clear all recorded results?")) {
+            db.matches = db.matches.filter(m => m.s1 === null);
+            save();
+            renderAll();
+        }
+    }
+
+    function importResults(input) {
+        // Basic CSV import - expects same format as export
+        const file = input.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+            const lines = e.target.result.split('\n').slice(1); // skip header
+            lines.forEach(line => {
+                const parts = line.split(',');
+                if (parts.length >= 5) {
+                    const [sport, p1, p2, s1, s2, timestamp, ...rest] = parts;
+                    if (sport && p1 && p2) {
+                        db.matches.push({
+                            id: String(Date.now()) + String(Math.floor(Math.random()*1e9)),
+                            sport: sport.trim(), p1: p1.trim(), p2: p2.trim(),
+                            s1: s1.trim(), s2: s2.trim(),
+                            timestamp: timestamp ? timestamp.trim() : '',
+                            meta: rest.join(',').trim() || 'Import'
+                        });
+                    }
+                }
+            });
+            save();
+            renderAll();
+        };
+        reader.readAsText(file);
+    }
+
+    // =====================================================================
+    // LEADERBOARD
+    // =====================================================================
+    function setLBFilter(f, btn) {
+        lbFilter = f;
+        document.querySelectorAll('#standings-controls .lb-btn').forEach(x => x.classList.remove('active'));
+        btn.classList.add('active');
+        renderStandings();
+    }
+
+    function setSort(col) {
+        if (lbSort === col) lbAsc = !lbAsc; else { lbSort = col; lbAsc = false; }
+        renderStandings();
+    }
+
+    function renderStandings() {
+        const s = {};
+        const add = (name, win, diff, score, sport) => {
+            name = name.trim();
+            if (!s[name]) s[name] = { name, played:0, w:0, l:0, rawPts:0, wtdPts:0, diff:0 };
+            const weight = db.config[sport] ? db.config[sport].weight || 1.0 : 1.0;
+            s[name].played++;
+            if (win) s[name].w++; else s[name].l++;
+            s[name].rawPts += parseFloat(score);
+            s[name].wtdPts += (win ? 3 : 1) * weight;
+            s[name].diff   += diff;
+        };
+
+        db.matches.forEach(m => {
+            if (m.s1 === null || isNaN(parseInt(m.s1))) return;
+            if (lbFilter !== 'all' && m.sport !== lbFilter) return;
+            const s1 = parseInt(m.s1), s2 = parseInt(m.s2 || 0);
+            const diff = s1 - s2;
+            const w = s1 > s2;
+            [[m.p1, 0], [m.p2, 1]].forEach(([side, i]) => {
+                const isWin = (i === 0 && w) || (i === 1 && !w);
+                const score = i === 0 ? s1 : s2;
+                const d     = i === 0 ? diff : -diff;
+                if (side.includes('&')) {
+                    side.split('&').forEach(p => add(p.trim(), isWin, d, score, m.sport));
+                } else {
+                    add(side, isWin, d, score, m.sport);
+                }
+            });
+        });
+
+        const arr = Object.values(s).sort((a,b) => {
+            if (lbSort === 'name') return lbAsc ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name);
+            return lbAsc ? a[lbSort] - b[lbSort] : b[lbSort] - a[lbSort];
+        });
+
+        document.getElementById('leaderboardBody').innerHTML = arr.map((p, i) => `
+            <tr${i === 0 ? ' style="background:rgba(45,212,191,0.05);"' : ''}>
+                <td>${i === 0 ? '🥇 ' : i === 1 ? '🥈 ' : i === 2 ? '🥉 ' : ''}${p.name}</td>
+                <td>${p.played}</td>
+                <td style="color:var(--success)">${p.w}</td>
+                <td style="color:var(--danger)">${p.l}</td>
+                <td>${p.diff > 0 ? '+' : ''}${p.diff}</td>
+                <td>${p.rawPts}</td>
+                <td class="col-highlight">${p.wtdPts.toFixed(1).replace('.0','')}</td>
+            </tr>
+        `).join('') || '<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">No data yet</td></tr>';
+    }
+
+    // =====================================================================
+    // SINGLE MATCH
+    // =====================================================================
+    function renderSingleMatchInputs() {
+        const f = document.getElementById('sm_format').value;
+        const c = document.getElementById('sm_players_container');
+        if (f === 'singles') {
+            c.innerHTML = `
+            <div class="grid">
+                <div><label>Player 1</label><input type="text" id="sm_p1" oninput="updateScoreLabels()"></div>
+                <div><label>Player 2</label><input type="text" id="sm_p2" oninput="updateScoreLabels()"></div>
+            </div>`;
+        } else {
+            c.innerHTML = `
+            <div class="grid">
+                <div><label>Team 1 - Player 1</label><input type="text" id="sm_t1p1" oninput="updateScoreLabels()"></div>
+                <div><label>Team 1 - Player 2</label><input type="text" id="sm_t1p2" oninput="updateScoreLabels()"></div>
+            </div>
+            <div class="grid" style="margin-top:10px;">
+                <div><label>Team 2 - Player 1</label><input type="text" id="sm_t2p1" oninput="updateScoreLabels()"></div>
+                <div><label>Team 2 - Player 2</label><input type="text" id="sm_t2p2" oninput="updateScoreLabels()"></div>
+            </div>`;
+        }
+        renderScoreInputs();
+    }
+
+    function renderScoreInputs() {
+        const sets = parseInt(document.getElementById('sm_sets').value);
+        const c = document.getElementById('sm_score_container');
+        let html = `<div class="score-input-grid" style="grid-template-columns: 110px repeat(${sets}, 1fr);">`;
+        html += `<div></div>`;
+        for (let i = 1; i <= sets; i++) html += `<div class="set-label">Set ${i}</div>`;
+        html += `<div id="score_label_t1" class="team-name-label">Team 1</div>`;
+        for (let i = 1; i <= sets; i++) html += `<input type="number" id="sm_s1_${i}" class="set-input" placeholder="-" min="0">`;
+        html += `<div id="score_label_t2" class="team-name-label">Team 2</div>`;
+        for (let i = 1; i <= sets; i++) html += `<input type="number" id="sm_s2_${i}" class="set-input" placeholder="-" min="0">`;
+        html += `</div>`;
+        c.innerHTML = html;
+        updateScoreLabels();
+    }
+
+    function updateScoreLabels() {
+        const fmt = document.getElementById('sm_format').value;
+        let t1 = "Player 1", t2 = "Player 2";
+        if (fmt === 'singles') {
+            const p1 = document.getElementById('sm_p1')?.value.trim();
+            const p2 = document.getElementById('sm_p2')?.value.trim();
+            if (p1) t1 = p1;
+            if (p2) t2 = p2;
+        } else {
+            const t1p1 = document.getElementById('sm_t1p1')?.value.trim();
+            const t1p2 = document.getElementById('sm_t1p2')?.value.trim();
+            const t2p1 = document.getElementById('sm_t2p1')?.value.trim();
+            const t2p2 = document.getElementById('sm_t2p2')?.value.trim();
+            if (t1p1 || t1p2) t1 = [t1p1, t1p2].filter(Boolean).join(' & ');
+            if (t2p1 || t2p2) t2 = [t2p1, t2p2].filter(Boolean).join(' & ');
+        }
+        const l1 = document.getElementById('score_label_t1');
+        const l2 = document.getElementById('score_label_t2');
+        if (l1) l1.innerText = t1;
+        if (l2) l2.innerText = t2;
+    }
+
+    function saveSingleMatch() {
+        const sp   = document.getElementById('sm_sport').value;
+        const fmt  = document.getElementById('sm_format').value;
+        const sets = parseInt(document.getElementById('sm_sets').value);
+        let p1, p2, w1 = 0, w2 = 0, s1_arr = [], s2_arr = [];
+
+        if (fmt === 'singles') {
+            p1 = document.getElementById('sm_p1').value.trim();
+            p2 = document.getElementById('sm_p2').value.trim();
+        } else {
+            p1 = [document.getElementById('sm_t1p1').value.trim(), document.getElementById('sm_t1p2').value.trim()].filter(Boolean).join(' & ');
+            p2 = [document.getElementById('sm_t2p1').value.trim(), document.getElementById('sm_t2p2').value.trim()].filter(Boolean).join(' & ');
+        }
+        if (!p1 || !p2) return alert("Enter player names");
+
+        for (let i = 1; i <= sets; i++) {
+            const v1 = document.getElementById(`sm_s1_${i}`).value;
+            const v2 = document.getElementById(`sm_s2_${i}`).value;
+            if (v1 !== '' && v2 !== '') {
+                s1_arr.push(v1); s2_arr.push(v2);
+                if (parseInt(v1) > parseInt(v2)) w1++; else if (parseInt(v2) > parseInt(v1)) w2++;
+            }
+        }
+        if (s1_arr.length === 0) return alert("Enter at least one set score");
+
+        const meta = s1_arr.map((v,i) => `${v}-${s2_arr[i]}`).join(', ');
+        db.matches.push({
+            id:        String(Date.now()) + String(Math.floor(Math.random()*1e9)),
+            sport:     sp,
+            p1:        p1,
+            p2:        p2,
+            s1:        String(w1),
+            s2:        String(w2),
+            meta:      meta,
+            timestamp: new Date().toLocaleString()
+        });
+        save();
+        renderSingleMatchHistory();
+        // Clear score inputs
+        for (let i = 1; i <= sets; i++) {
+            document.getElementById(`sm_s1_${i}`).value = '';
+            document.getElementById(`sm_s2_${i}`).value = '';
+        }
+    }
+
+    function renderSingleMatchHistory() {
+        // FIX: use slice() to avoid mutating db.matches in place with reverse()
+        const history = db.matches.filter(m => m.s1 !== null).slice().reverse();
+        document.getElementById('singleMatchHistory').innerHTML = history.map(m =>
+            `<div class="match-card" style="border-left:4px solid var(--${m.sport})">
+                <div class="match-players"><span>${m.p1}</span><span class="vs-text">vs</span><span>${m.p2}</span></div>
+                <div style="text-align:right;">
+                    <div style="font-weight:700; color:var(--accent);">${m.meta}</div>
+                    <div style="font-size:0.8rem; color:var(--text-muted);">Sets: ${m.s1}–${m.s2}</div>
+                </div>
+                <button class="icon-btn trash" onclick="deleteMatch('${m.id}'); renderSingleMatchHistory();">✕</button>
+            </div>`
+        ).join('') || '<p style="color:var(--text-muted);">No matches recorded yet.</p>';
+    }
+
+    // =====================================================================
+    // MANUAL MATCH MODAL
+    // =====================================================================
+    function openManualModal() {
+        // FIX: Ensure man_sport is populated even if updateUI() hasn't run yet
+        const opts = activeSports.map(s => `<option value="${s}">${s.toUpperCase()}</option>`).join('');
+        document.getElementById('man_sport').innerHTML = opts || '<option value="padel">PADEL</option>';
+        document.getElementById('manualModal').classList.remove('hidden');
+        renderManualInputs();
+    }
+
+    function renderManualInputs() {
+        const fmt  = document.getElementById('man_format').value;
+        const opts = db.players.length
+            ? db.players.map(p => `<option value="${p}">${p}</option>`).join('')
+            : '<option value="">-- Add players first --</option>';
+        const c = document.getElementById('man_players_container');
+        if (fmt === 'singles') {
+            c.innerHTML = `<div class="grid"><div><label>Player 1</label><select id="mp1">${opts}</select></div><div><label>Player 2</label><select id="mp2">${opts}</select></div></div>`;
+        } else {
+            c.innerHTML = `
+            <label>Team 1</label>
+            <div class="grid"><div><select id="mt1p1">${opts}</select></div><div><select id="mt1p2">${opts}</select></div></div>
+            <label style="margin-top:10px;">Team 2</label>
+            <div class="grid"><div><select id="mt2p1">${opts}</select></div><div><select id="mt2p2">${opts}</select></div></div>`;
+        }
+    }
+
+    function saveManualMatch() {
+        const sp  = document.getElementById('man_sport').value;
+        const fmt = document.getElementById('man_format').value;
+        let p1, p2;
+        if (fmt === 'singles') {
+            p1 = document.getElementById('mp1').value;
+            p2 = document.getElementById('mp2').value;
+            if (p1 === p2) return alert("Players must be different");
+        } else {
+            p1 = [document.getElementById('mt1p1').value, document.getElementById('mt1p2').value].join(' & ');
+            p2 = [document.getElementById('mt2p1').value, document.getElementById('mt2p2').value].join(' & ');
+            const all = [document.getElementById('mt1p1').value, document.getElementById('mt1p2').value,
+                         document.getElementById('mt2p1').value, document.getElementById('mt2p2').value];
+            if (new Set(all).size < all.length) return alert("Each player must appear only once");
+        }
+        createMatch(sp, p1, p2, 'Manual');
+        save();
+        renderScheduleList();
+        renderDashboard();
+        document.getElementById('manualModal').classList.add('hidden');
+    }
+
+    // =====================================================================
+    // EXPORT / IMPORT
+    // =====================================================================
+    function exportToCSV(type) {
+        let csv = "data:text/csv;charset=utf-8,\uFEFF";
+        if (type === 'matches') {
+            csv += "Sport,P1,P2,S1,S2,Time,Details\n";
+            db.matches.filter(m => m.s1 !== null).forEach(m =>
+                csv += `"${m.sport}","${m.p1}","${m.p2}","${m.s1}","${m.s2}","${m.timestamp || ''}","${m.meta}"\n`
+            );
+        } else {
+            // FIX: actual standings export
+            csv += "Rank,Name,Played,W,L,GDiff,Pts,WtdPts\n";
+            const s = {};
+            db.matches.forEach(m => {
+                if (m.s1 === null) return;
+                const s1 = parseInt(m.s1), s2 = parseInt(m.s2 || 0);
+                const w = s1 > s2;
+                const weight = db.config[m.sport] ? db.config[m.sport].weight || 1 : 1;
+                [[m.p1,0],[m.p2,1]].forEach(([side,i]) => {
+                    const isWin = (i===0&&w)||(i===1&&!w);
+                    const score = i===0?s1:s2, d = i===0?s1-s2:s2-s1;
+                    side.split('&').forEach(p => {
+                        p = p.trim();
+                        if (!s[p]) s[p] = {name:p, played:0, w:0, l:0, rawPts:0, wtdPts:0, diff:0};
+                        s[p].played++; if(isWin) s[p].w++; else s[p].l++;
+                        s[p].rawPts+=score; s[p].wtdPts+=(isWin?3:1)*weight; s[p].diff+=d;
+                    });
+                });
+            });
+            Object.values(s).sort((a,b)=>b.wtdPts-a.wtdPts).forEach((p,i) =>
+                csv += `${i+1},"${p.name}",${p.played},${p.w},${p.l},${p.diff},${p.rawPts},${p.wtdPts.toFixed(1)}\n`
+            );
+        }
+        const link = document.createElement("a");
+        link.setAttribute("href", encodeURI(csv));
+        link.setAttribute("download", `tournament_${type}_${new Date().toISOString().slice(0,10)}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    // =====================================================================
+    // FACTORY RESET
+    // =====================================================================
+    function nuke() {
+        if (confirm("Factory reset? All local data will be cleared and the page will reload.")) {
+            localStorage.removeItem('td45_db');
+            location.reload();
+        }
+    }
+</script>
+</body>
+</html>
